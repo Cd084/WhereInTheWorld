@@ -220,7 +220,8 @@ function formatSession(s, g){
     bandwidth: asInt(s.bandwidth), lan,
     location: lan ? "LAN" : (loc === "cellular" ? "Cellular" : "WAN"),
     ip: PM.settings.hide_ip ? "" : (s.ip_address || ""),
-    secure: truthy(s.secure), relayed: truthy(s.relayed),
+    // only flag a connection as unencrypted when Tautulli explicitly says so (it is blank when unknown)
+    insecure: [0, "0", false, "false"].includes(s.secure), relayed: truthy(s.relayed),
     view_offset: asInt(s.view_offset), duration: asInt(s.duration) || asInt(s.stream_duration),
     transcode_progress: asInt(s.transcode_progress), live: truthy(s.live), geo: g,
   };
@@ -363,7 +364,7 @@ class Demo {
         stream_video_codec: "hevc", video_full_resolution: "1080p", stream_video_full_resolution: trans === "transcode" ? "480p" : "1080p",
         audio_decision: trans, audio_language: "English", audio_codec: "aac", audio_channel_layout: "stereo", stream_audio_codec: "aac",
         stream_audio_channel_layout: "stereo", subtitle_decision: "", subtitles: 0, location: lan ? "lan" : "wan", local: lan ? 1 : 0,
-        ip_address: lan ? "192.168.1.60" : `203.0.113.${10 + i}`, secure: 1, relayed: i === 3 ? 1 : 0, state: st,
+        ip_address: lan ? "192.168.1.60" : `203.0.113.${10 + i}`, secure: i === 1 ? 0 : 1, relayed: i === 3 ? 1 : 0, state: st,
         view_offset: Math.floor((dur * (0.15 + 0.1 * i) + (st === "playing" ? t * 1000 : 0)) % dur), duration: dur,
         _geo: lan ? null : {lat: w[3], lon: w[4], city: w[1], region: "", country: w[2], code: w[2]},
       };

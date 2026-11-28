@@ -268,7 +268,7 @@ function cardHTML(s){
     ["USER", s.user, "who"], ["PRODUCT", s.product, "full"], ["PLAYER", s.player], ["QUALITY", s.quality],
     ["STREAM", s.stream, "", streamChip(s)], ["CONTAINER", s.container, "full"], ["VIDEO", s.video, ""],
     ["AUDIO", s.audio, "full"], ["SUBTITLE", s.subtitle_line, "full"],
-    ["LOCATION", `${s.secure ? "🔒 " : ""}${s.relayed ? "⇄ " : ""}${s.location}${s.ip ? ": " + s.ip : ""}${s.geo ? " · " + placeName(s.geo) : ""}`]
+    ["LOCATION", `${s.insecure ? "🔓 " : ""}${s.relayed ? "⇄ " : ""}${s.location}${s.ip ? ": " + s.ip : ""}${s.geo ? " · " + placeName(s.geo) : ""}`]
   ].filter(r => r[1]);
   return `
   <div class="top">
