@@ -1,6 +1,6 @@
 [package]
 name = "whereintheworld"
-version = "1.0.2"
+version = "1.0.3"
 description = "Live Plex streams on a world map, powered by Tautulli"
 edition = "2021"
 license = "GPL-3.0-or-later"
