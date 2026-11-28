@@ -29,6 +29,7 @@ const FIELDS = [
   {key: "time_format", label: "Clock", type: "select", options: [["24h", "24-hour"], ["12h", "12-hour"]]},
   {key: "ui_scale", label: "Text size", type: "select", options: [["0.8","Small"],["1","Normal"],["1.15","Large"],["1.3","Larger"],["1.5","Huge"]]},
   {key: "scroll_speed", label: "Card scroll speed (px/s)", type: "number", min: 5, max: 200, step: 5},
+  {key: "night_shade", label: "Night shading", type: "range", min: 0, max: 100, step: 5, ends: ["Lighter", "Darker"], wide: true},
   {key: "hide_ip", label: "Hide IP addresses", type: "check"},
   {key: "start_fullscreen", label: "Start full screen (F11 toggles)", type: "check", desktop: true},
   {key: "dim_from", label: "Dim screen from", type: "time"},
@@ -65,6 +66,7 @@ for (const f of FIELDS){
   }
   const id = "f-" + f.key, cls = "row" + (f.wide ? " wide" : "");
   if (f.type === "check") html += `<label class="${cls} check"><input type="checkbox" id="${id}"><span>${esc(f.label)}</span></label>`;
+  else if (f.type === "range") html += `<label class="${cls}"><span>${esc(f.label)}</span><span class="range"><span>${esc(f.ends[0])}</span><input id="${id}" type="range" min="${f.min}" max="${f.max}" step="${f.step}"><span>${esc(f.ends[1])}</span></span></label>`;
   else if (f.type === "select") html += `<label class="${cls}"><span>${esc(f.label)}</span><select id="${id}">${f.options.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join("")}</select></label>`;
   else {
     const attrs = ["min", "max", "step", "placeholder"].filter(a => f[a] !== undefined).map(a => `${a}="${esc(f[a])}"`).join(" ");
@@ -73,6 +75,7 @@ for (const f of FIELDS){
   }
 }
 form.innerHTML = html;
+$("f-night_shade").addEventListener("input", e => window.APP.previewNight(+e.target.value));   // live preview
 form.querySelectorAll(".eye").forEach(b => b.addEventListener("click", () => {
   const i = $(b.dataset.for); i.type = i.type === "password" ? "text" : "password"; b.textContent = i.type === "password" ? "Show" : "Hide";
 }));
@@ -91,6 +94,7 @@ function read(){
     if (!f.key) continue;
     const el = $("f-" + f.key); if (!el) continue;
     if (f.type === "check") s[f.key] = el.checked;
+    else if (f.type === "range") s[f.key] = +el.value;
     else if (f.type === "number"){
       const v = el.value.trim();
       s[f.key] = v === "" ? PM.DEFAULTS[f.key] : +v;
@@ -110,7 +114,7 @@ PM.openSetup = () => {
 };
 function close(){ panel.classList.remove("open"); open = false; }
 
-$("setup-cancel").addEventListener("click", close);
+$("setup-cancel").addEventListener("click", () => { close(); window.APP.previewNight(PM.settings.night_shade); });
 $("setup-save").addEventListener("click", () => {
   let s;
   try { s = read(); } catch (e){ result("test-result", e.message, "bad"); return; }

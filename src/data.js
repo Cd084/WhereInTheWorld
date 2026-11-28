@@ -17,7 +17,7 @@ PM.DEFAULTS = {
   server_name: "", server_label: "London, UK", server_lat: 51.5074, server_lon: -0.1278,
   map_center_lon: 0, map_top_lat: 80,
   show_recent: true, history_hours: 24,
-  time_format: "24h", hide_ip: false,
+  time_format: "24h", hide_ip: false, night_shade: 50,
   scroll_speed: 35, ui_scale: 1, start_fullscreen: false,
   dim_from: "", dim_to: "",
   check_updates: true,

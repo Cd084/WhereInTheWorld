@@ -152,7 +152,9 @@ header{position:fixed;top:0;left:0;right:0;height:3.4rem;display:flex;align-item
 #setup .row.wide{grid-column:1/-1}
 #setup .row.check{flex-direction:row;align-items:center;gap:.55rem;color:var(--text);cursor:pointer}
 #setup .row.check input{width:1.15rem;height:1.15rem;accent-color:var(--accent)}
-#setup input:not([type=checkbox]),#setup select{width:100%;background:#0e1217;color:var(--text);border:1px solid #39444f;border-radius:.3rem;
+#setup .range{display:flex;align-items:center;gap:.6rem;color:var(--muted);font-size:.78rem}
+#setup .range input{flex:1;min-width:0;accent-color:var(--accent);height:1.6rem}
+#setup input:not([type=checkbox]):not([type=range]),#setup select{width:100%;background:#0e1217;color:var(--text);border:1px solid #39444f;border-radius:.3rem;
   padding:.5rem .6rem;font:inherit;font-size:.92rem;color-scheme:dark}
 #setup input:focus,#setup select:focus{outline:none;border-color:var(--accent)}
 #setup .pw{display:flex;gap:.4rem}

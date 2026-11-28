@@ -83,7 +83,10 @@ function sunPosition(date){
   let lon = (ra/rad - gmst*15) % 360; if (lon > 180) lon -= 360; if (lon < -180) lon += 360;
   return [lon, dec/rad];
 }
-function drawNight(){
+function drawNight(shade){
+  if (!proj) return;
+  // Night shading setting: 0 = none, 50 = default, 100 = twice as dark
+  const k = Math.max(0, Math.min(100, +(shade ?? PM.settings.night_shade ?? 50))) / 50;
   const [lon, lat] = sunPosition(Date.now());
   const anti = [lon + 180 > 180 ? lon - 180 : lon + 180, -lat];
   // Lighten the daylight side and darken the night side; stacked circles give a soft twilight band.
@@ -95,7 +98,7 @@ function drawNight(){
   const dl = d3.select("#g-night").selectAll("g.dayland").data([1]).join("g").attr("class","dayland").attr("clip-path","url(#landclip)");
   dl.selectAll("path").data([[95,.06],[92,.06],[89,.06],[86,.06],[80,.06]]).join("path").attr("class","day")
     .attr("opacity", d => d[1]).attr("d", d => sunCircle(d[0]));
-  const night = [[96,.08],[93,.08],[90,.08],[87,.08],[84,.08]];
+  const night = [96, 93, 90, 87, 84].map(r => [r, .08 * k]);
   d3.select("#g-night").selectAll("path.night").data(night).join("path").attr("class","night")
     .attr("opacity", d => d[1]).attr("d", d => geoPath(d3.geoCircle().center(anti).radius(d[0]).precision(2)()));
   d3.select("#g-night").selectAll("path.terminator").data([90]).join("path").attr("class","terminator")
@@ -453,9 +456,10 @@ function applyDisplaySettings(){
   document.documentElement.style.fontSize = (16 * (parseFloat(qs.get("scale")) || +s.ui_scale || 1)) + "px";
 }
 window.APP = {
-  refresh(){ applyDisplaySettings(); colors.clear(); ST = null; lastLayoutKey = ""; poll(); },
+  refresh(){ applyDisplaySettings(); drawNight(); colors.clear(); ST = null; lastLayoutKey = ""; poll(); },
   invert(x, y){ return proj ? proj.invert([x, y]) : null; },
   banner: showBanner,
+  previewNight: v => drawNight(v),
 };
 
 // ---------------------------------------------------------------- night dimming (fade to black between two times)
