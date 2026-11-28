@@ -14,9 +14,9 @@ const FIELDS = [
 
   {section: "Your server", hint: "Where the arcs start. Use Detect, tap Pick on map, or type the coordinates."},
   {key: "server_name", label: "Name", type: "text", placeholder: "e.g. Home Server"},
-  {key: "server_label", label: "Place label", type: "text", placeholder: "e.g. Chicago, US"},
-  {key: "server_lat", label: "Latitude", type: "number", step: "any", placeholder: "41.8781"},
-  {key: "server_lon", label: "Longitude", type: "number", step: "any", placeholder: "-87.6298"},
+  {key: "server_label", label: "Place label", type: "text", placeholder: "e.g. London, UK"},
+  {key: "server_lat", label: "Latitude", type: "number", step: "any", placeholder: "51.5074"},
+  {key: "server_lon", label: "Longitude", type: "number", step: "any", placeholder: "-0.1278"},
   {buttons: [["detect", "Detect from public IP"], ["pick", "Pick on map"]], result: "loc-result"},
 
   {section: "Map"},
@@ -93,7 +93,7 @@ function read(){
     if (f.type === "check") s[f.key] = el.checked;
     else if (f.type === "number"){
       const v = el.value.trim();
-      s[f.key] = v === "" ? (["server_lat", "server_lon"].includes(f.key) ? null : PM.DEFAULTS[f.key]) : +v;
+      s[f.key] = v === "" ? PM.DEFAULTS[f.key] : +v;
     } else s[f.key] = el.value.trim();
   }
   if (s.server_lat !== null && (s.server_lat < -90 || s.server_lat > 90)) throw new Error("Latitude must be between -90 and 90");
