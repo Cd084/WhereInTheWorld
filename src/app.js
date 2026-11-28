@@ -23,12 +23,11 @@ function initials(n){ return (n||"?").trim().split(/\s+/).map(w=>w[0]).join("").
 function avatar(s, color){ return `<span class="av" style="--c:${color}">${esc(initials(s.user))}${s.avatar ? `<img src="${s.avatar}" onerror="this.remove()">` : ""}</span>`; }
 function platform(s){ const hay = `${s.platform} ${s.product} ${s.player}`.toLowerCase();
   for (const [k,label,col] of PLAT) if (hay.includes(k)) return [label,col]; return [s.platform || "Plex", "#444"]; }
-function chip(s){
-  if (s.state === "buffering") return `<span class="chip bf">BUFFERING</span>`;
-  if (s.state === "paused") return `<span class="chip ps">PAUSED</span>`;
-  if (s.transcode === "transcode") return `<span class="chip tc">TRANSCODE</span>`;
-  if (s.transcode === "copy") return `<span class="chip ds">DIRECT STREAM</span>`;
-  return `<span class="chip dp">DIRECT PLAY</span>`;
+// coloured stream-type chip for the card's STREAM row, plus anything extra Tautulli reports (e.g. Throttled)
+function streamChip(s){
+  const [cls, label] = s.transcode === "transcode" ? ["tc", "TRANSCODE"] : s.transcode === "copy" ? ["ds", "DIRECT STREAM"] : ["dp", "DIRECT PLAY"];
+  const extra = (/\(([^)]+)\)\s*$/.exec(s.stream || "") || [])[1];
+  return `<span class="chip ${cls}">${label}</span>${extra ? ` <span class="xtra">${esc(extra)}</span>` : ""}`;
 }
 function placeName(g){ return g ? [g.city, g.code || g.country].filter(Boolean).join(", ") : ""; }
 
@@ -258,26 +257,31 @@ function renderLabels(wan, ps){
 }
 
 // ---------------------------------------------------------------- cards
+const STATE_ICON = {   // SVG, so the badge looks the same on every platform (text glyphs vary by font)
+  playing: `<svg viewBox="0 0 16 16"><path d="M5 3.2v9.6L13 8z"/></svg>`,
+  paused: `<svg viewBox="0 0 16 16"><rect x="4" y="3.5" width="2.8" height="9" rx=".6"/><rect x="9.2" y="3.5" width="2.8" height="9" rx=".6"/></svg>`,
+  buffering: `<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="20 10"/></svg>`,
+};
 function cardHTML(s){
   const [pl, pc] = platform(s);
   const rows = [
-    ["PRODUCT", s.product, "full"], ["PLAYER", s.player], ["QUALITY", s.quality],
-    ["STREAM", s.stream, ""], ["CONTAINER", s.container, "full"], ["VIDEO", s.video, ""],
+    ["USER", s.user, "who"], ["PRODUCT", s.product, "full"], ["PLAYER", s.player], ["QUALITY", s.quality],
+    ["STREAM", s.stream, "", streamChip(s)], ["CONTAINER", s.container, "full"], ["VIDEO", s.video, ""],
     ["AUDIO", s.audio, "full"], ["SUBTITLE", s.subtitle_line, "full"],
     ["LOCATION", `${s.secure ? "🔒 " : ""}${s.relayed ? "⇄ " : ""}${s.location}${s.ip ? ": " + s.ip : ""}${s.geo ? " · " + placeName(s.geo) : ""}`]
   ].filter(r => r[1]);
   return `
   <div class="top">
-    <div class="poster ${s.poster_shape === "square" ? "square" : ""}" style="background-image:url('${s.poster}')"></div>
-    <dl>${rows.map(([k,v,c]) => `<dt class="${c||""}">${k}</dt><dd class="${c||""}" title="${esc(v)}">${esc(v)}</dd>`).join("")}</dl>
+    <div class="poster ${s.poster_shape === "square" ? "square" : ""}" style="background-image:url('${s.poster}')">
+      <span class="st ${esc(s.state)}">${STATE_ICON[s.state] || STATE_ICON.playing}</span></div>
+    <dl>${rows.map(([k,v,c,h]) => `<dt class="${c||""}">${k}</dt><dd class="${c||""}" title="${esc(v)}">${h || esc(v)}</dd>`).join("")}</dl>
     <div class="plat" style="background:${pc}">${esc(pl)}</div>
-    <div class="ends"><span class="e"></span><br><span class="tm"></span></div>
   </div>
   <div class="bar"><i class="tc"></i><i class="pos"></i></div>
   <div class="foot">
-    <div class="ttl"><div class="t1"><span class="st">${s.state === "paused" ? "❚❚" : s.state === "buffering" ? "◌" : "▶"}</span>${esc(s.title)}</div>
-      <div class="t2"><span>${esc(s.subtitle)}</span>${chip(s)}</div></div>
-    <div class="usr"><span>${esc(s.user)}</span>${avatar(s, s._c)}</div>
+    <div class="ttl"><div class="t1">${esc(s.title)}</div>
+      <div class="t2"><span class="sub">${esc(s.subtitle)}</span><span class="tm"></span></div></div>
+    <div class="usr">${avatar(s, s._c)}</div>
   </div>`;
 }
 
@@ -295,8 +299,10 @@ function marqueeFrame(t){
       if (Math.abs(d) < .5) mq.target = null; else mq.off += d * Math.min(1, dt / 180);
     } else if (!mq.drag && !focusKey && Date.now() > mq.pauseUntil) mq.off += marqueeSpeed() * dt / 1000;
     mq.off = ((mq.off % mq.loopW) + mq.loopW) % mq.loopW;
-    track.style.transform = `translate3d(${(-mq.off).toFixed(2)}px,0,0)`;
-  } else if (track.style.transform) track.style.transform = "";
+    // sub-pixel offsets on a composited layer: snapping to whole pixels makes slow speeds step unevenly
+    const x = Math.round(mq.off * 100) / 100;
+    if (x !== mq.drawn){ mq.drawn = x; track.style.transform = `translate3d(${-x}px,0,0)`; }
+  } else if (track.style.transform){ track.style.transform = ""; mq.drawn = null; }
   requestAnimationFrame(marqueeFrame);
 }
 requestAnimationFrame(marqueeFrame);
@@ -382,10 +388,11 @@ function tick(){
     const s = el._s; if (!s) continue;
     const off = Math.min(s.duration || Infinity, s.view_offset + (s.state === "playing" ? dt : 0));
     const pct = s.duration ? 100*off/s.duration : 0;
-    el.querySelector(".pos").style.width = pct + "%";
-    el.querySelector(".tc").style.width = (s.transcode === "transcode" ? Math.max(pct, s.transcode_progress) : 0) + "%";
-    el.querySelector(".tm").textContent = s.live ? "LIVE" : `${fmtDur(off)} / ${fmtDur(s.duration)}`;
-    el.querySelector(".e").textContent = s.duration && !s.live ? "Ends At: " + fmtClock(new Date(Date.now() + s.duration - off), ST.config) : "";
+    // scaleX rather than width, and only touch text that changed: keeps the scrolling strip from re-laying out
+    el.querySelector(".pos").style.transform = `scaleX(${pct / 100})`;
+    el.querySelector(".tc").style.transform = `scaleX(${(s.transcode === "transcode" ? Math.max(pct, s.transcode_progress) : 0) / 100})`;
+    const tm = s.live ? "LIVE" : s.duration ? `${fmtDur(off)} / ${fmtDur(s.duration)}` : "";
+    const tmEl = el.querySelector(".tm"); if (tmEl.textContent !== tm) tmEl.textContent = tm;
   }
 }
 

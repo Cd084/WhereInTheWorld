@@ -89,31 +89,45 @@ header{position:fixed;top:0;left:0;right:0;height:3.4rem;display:flex;align-item
 /* ---- session cards */
 #cards{position:fixed;left:0;right:0;bottom:0;padding:.9rem;z-index:4;overflow:hidden;touch-action:pan-y}
 #track{display:flex;gap:.9rem;justify-content:center;will-change:transform}
-#cards.marquee{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 2.5%,#000 97.5%,transparent 100%);
-  mask-image:linear-gradient(90deg,transparent 0,#000 2.5%,#000 97.5%,transparent 100%)}
-#cards.marquee #track{justify-content:flex-start;width:max-content}
-.card{flex:none;width:30rem;background:var(--panel);backdrop-filter:blur(6px);border-radius:.35rem;overflow:hidden;
+/* While scrolling: no mask or backdrop blur (both force a full repaint every frame on weak GPUs / WebKitGTK);
+   the edge fades are cheap fixed overlays instead, and each card is isolated so its updates stay local. */
+#cards.marquee::before,#cards.marquee::after{content:"";position:absolute;top:0;bottom:0;width:2.5%;z-index:1;pointer-events:none}
+#cards.marquee::before{left:0;background:linear-gradient(90deg,var(--sea),transparent)}
+#cards.marquee::after{right:0;background:linear-gradient(270deg,var(--sea),transparent)}
+#cards.marquee #track{justify-content:flex-start;width:max-content;transform:translate3d(0,0,0);backface-visibility:hidden}
+#cards.marquee .card{backdrop-filter:none;background:rgba(20,24,29,.94);box-shadow:0 4px 14px #0008}
+.card{flex:none;width:30rem;background:var(--panel);backdrop-filter:blur(6px);border-radius:.35rem;overflow:hidden;contain:layout paint style;
   border:1px solid var(--line);border-top:3px solid var(--c);box-shadow:0 6px 24px #0009;transition:opacity .4s,transform .3s}
 .card.focus{transform:translateY(-4px);box-shadow:0 0 0 1px var(--c),0 6px 30px -6px var(--c)}
 .card .top{display:flex;gap:.8rem;padding:.6rem;position:relative}
-.card .poster{flex:none;width:6.6rem;height:9.9rem;border-radius:.2rem;overflow:hidden;background:#222 center/cover no-repeat;box-shadow:0 2px 8px #000a}
+.card .poster{flex:none;width:6.6rem;height:9.9rem;border-radius:.2rem;overflow:hidden;background:#222 center/cover no-repeat;box-shadow:0 2px 8px #000a;position:relative}
+.card .st{position:absolute;left:.3rem;bottom:.3rem;width:1.7rem;height:1.7rem;border-radius:50%;display:grid;place-items:center;
+  background:rgba(0,0,0,.68);color:#fff;box-shadow:0 1px 4px #000a}
+.card .st svg{width:1rem;height:1rem;fill:currentColor}
+.card .st.paused{color:var(--accent)}
+.card .st.buffering{color:#ff9c95}
+.card .st.buffering svg{animation:spin 1.2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.card dd .chip{vertical-align:1px}
+.card dd .xtra{color:var(--muted)}
+.card dd.who{color:var(--c);font-weight:700;font-size:.8rem}
 .card .poster.square{height:6.6rem}
 .card dl{display:grid;grid-template-columns:auto 1fr;gap:.12rem .6rem;margin:0;font-size:.74rem;align-content:start;min-width:0;flex:1}
 .card dt{color:var(--label);text-align:right;font-weight:600;letter-spacing:.03em;font-size:.66rem;line-height:1.55}
 .card dd{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4}
 .card .plat{position:absolute;right:.6rem;top:.6rem;min-width:3.2rem;height:3.2rem;padding:0 .3rem;border-radius:.2rem;display:grid;place-items:center;
   font-weight:800;font-size:.74rem;color:#fff;text-align:center;line-height:1.05}
-.card .ends{position:absolute;right:.6rem;bottom:.5rem;text-align:right;font-size:.72rem;line-height:1.35;
-  text-shadow:0 1px 3px #000;font-variant-numeric:tabular-nums}
-.card .bar{height:.28rem;background:#ffffff14;position:relative}
-.card .bar i{position:absolute;left:0;top:0;bottom:0}
+.card .bar{height:.28rem;background:#ffffff14;position:relative;overflow:hidden}
+.card .bar i{position:absolute;left:0;top:0;bottom:0;width:100%;transform-origin:0 0;transform:scaleX(0)}
 .card .bar .tc{background:#ffffff38}
 .card .bar .pos{background:var(--accent)}
 .card .foot{display:flex;align-items:center;gap:.6rem;padding:.5rem .7rem .55rem}
 .card .ttl{flex:1;min-width:0}
 .card .t1{font-weight:700;font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card .t2{color:var(--muted);font-size:.78rem;margin-top:.1rem;display:flex;gap:.4rem;align-items:center}
-.card .st{display:inline-block;min-width:1.35rem;color:var(--text);font-size:.8em}
+.card .t2{color:var(--muted);font-size:.78rem;margin-top:.1rem;display:flex;gap:.4rem;align-items:center;min-width:0}
+.card .t2 .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.card .t2 .chip{flex:none}
+.card .tm{margin-left:auto;padding-left:.5rem;flex:none;color:var(--text);font-size:.74rem;font-variant-numeric:tabular-nums}
 .card .usr{display:flex;align-items:center;gap:.5rem;font-size:.82rem;color:var(--muted);white-space:nowrap}
 .card .usr .av{width:2.2rem;height:2.2rem;font-size:1rem}
 .chip{font-size:.62rem;font-weight:700;padding:.05rem .35rem;border-radius:.2rem;letter-spacing:.04em;background:#ffffff1c;color:var(--text)}
