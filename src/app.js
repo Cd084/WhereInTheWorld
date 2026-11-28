@@ -84,15 +84,17 @@ function sunPosition(date){
   return [lon, dec/rad];
 }
 function drawNight(shade){
-  if (!proj) return;
-  // Night shading setting: 0 = none, 50 = default, 100 = twice as dark
+  if (!proj || !world) return;
+  // Night shading setting: 50 = default, 100 = twice as dark. Below 50 the darkening fades out and the
+  // night side is lifted instead, until at 0 it is about as bright as the daylight side.
   const k = Math.max(0, Math.min(100, +(shade ?? PM.settings.night_shade ?? 50))) / 50;
+  const lift = Math.max(0, 1 - k);
   const [lon, lat] = sunPosition(Date.now());
   const anti = [lon + 180 > 180 ? lon - 180 : lon + 180, -lat];
   // Lighten the daylight side and darken the night side; stacked circles give a soft twilight band.
   const sunCircle = r => geoPath(d3.geoCircle().center([lon, lat]).radius(r).precision(2)());
   const day = [[96,.045],[93,.045],[90,.045],[87,.045],[84,.045],[75,.04]];
-  d3.select("#g-night").selectAll("path.day").data(day).join("path").attr("class","day")
+  d3.select("#g-night").selectAll("path.sunlift").data(day).join("path").attr("class","day sunlift")
     .attr("opacity", d => d[1]).attr("d", d => sunCircle(d[0]));
   // extra lift on sunlit land only, so countries in daylight clearly stand out
   const dl = d3.select("#g-night").selectAll("g.dayland").data([1]).join("g").attr("class","dayland").attr("clip-path","url(#landclip)");
@@ -101,6 +103,11 @@ function drawNight(shade){
   const night = [96, 93, 90, 87, 84].map(r => [r, .08 * k]);
   d3.select("#g-night").selectAll("path.night").data(night).join("path").attr("class","night")
     .attr("opacity", d => d[1]).attr("d", d => geoPath(d3.geoCircle().center(anti).radius(d[0]).precision(2)()));
+  // "lighter" end: lift the whole map (sea a little, land more); the daylight side keeps its extra lift on top
+  d3.select("#g-night").selectAll("rect.lift").data([1]).join("rect").attr("class","day lift")
+    .attr("width", innerWidth).attr("height", innerHeight).attr("opacity", .24 * lift);
+  d3.select("#g-night").selectAll("path.landlift").data([world.land]).join("path").attr("class","day landlift")
+    .attr("opacity", .27 * lift).attr("d", geoPath);
   d3.select("#g-night").selectAll("path.terminator").data([90]).join("path").attr("class","terminator")
     .attr("d", d => geoPath(d3.geoCircle().center(anti).radius(d).precision(2)()));
   const sp = proj([lon, lat]);
