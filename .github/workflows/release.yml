@@ -66,9 +66,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         with:
-          # the action's default ("tools platform-tools") fails: 'tools' no longer exists
           packages: platform-tools ndk;28.2.13676358
           log-accepted-android-sdk-licenses: false
       - uses: actions/setup-node@v5
