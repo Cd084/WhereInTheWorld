@@ -13,6 +13,7 @@ WhereInTheWorld is a full-screen live map of your Plex activity. Every stream ge
 - **Live arcs** from your server to each viewer. They move faster at higher bandwidth, freeze when a stream is paused and blink red while it buffers.
 - **Activity cards** with the same detail as Tautulli's Activity page: poster, product, player, quality, and stream / container / video / audio / subtitle decisions (including hardware transcoding). Each card also shows location and progress, when the stream ends, and the user's **Tautulli alias**.
 - **Smooth card carousel:** if there are more streams than fit, the cards glide across the bottom. Drag them, or tap one to highlight its stream on the map.
+- **Auto-zoom:** the map glides in to fit your server and the current streams, and back out to the whole world when nothing is playing. You can turn it off in Settings.
 - **LAN streams** circle the server marker. **Recent plays** from the last 24 hours show as faint dots.
 - **Day and night:** the sunlit half of the world is lit, and the boundary moves in real time.
 - **Made for always-on screens:** full screen, keeps the display awake, optional overnight dimming.

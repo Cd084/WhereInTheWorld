@@ -43,21 +43,101 @@ function colorFor(key){
 }
 
 // ---------------------------------------------------------------- projection
+// A view is {k, t}: screen = k * m + t, where m is the unit Mercator position ([lon in radians, -mercY(lat)]
+// after rotating to the centre longitude). The base layer (land, borders, day/night) is drawn once per view;
+// while zooming it is scaled as a single image, and arcs, markers, the sun and labels are redrawn each frame.
 const mercY = lat => Math.log(Math.tan(Math.PI/4 + lat*Math.PI/360));
-function setupProjection(){
-  const W = innerWidth, H = innerHeight, c = ST?.config || {};
-  proj = d3.geoMercator().rotate([-(c.center_lon||0), 0]).precision(.3);
-  if (Array.isArray(c.bounds) && c.bounds.length === 2){
-    const [[s,w],[n,e]] = c.bounds;
-    const hdr = 70, bottom = Math.min(H*0.38, ($("cards").offsetHeight||0) + 20);
-    proj.fitExtent([[40,hdr],[W-40,H-bottom]], {type:"MultiPoint", coordinates:[[w,s],[e,n],[w,n],[e,s]]});
-  } else {
-    const top = mercY(c.top_lat || 80);
-    let k = W / (2*Math.PI);
-    if (top - H/k < mercY(-72)) k = H / (top - mercY(-72));   // very tall screens
-    proj.scale(k).translate([W/2, top*k]);
-  }
+const MIN_ZOOM_KM = 700;          // auto-zoom never shows less than this across (local plays stay in context)
+let view = null, baseView = null, zoomAnim = null;
+
+function unitProj(){ return d3.geoMercator().rotate([-(ST?.config?.center_lon || 0), 0]).scale(1).translate([0, 0]); }
+
+function worldView(){
+  const W = innerWidth, H = innerHeight, top = mercY(ST?.config?.top_lat || 80);
+  let k = W / (2*Math.PI);
+  if (top - H/k < mercY(-72)) k = H / (top - mercY(-72));   // very tall screens
+  return {k, t: [W/2, top*k]};
+}
+
+// fit the server and the current (WAN) streams into the space between the header and the cards
+function targetView(){
+  const world = worldView(), c = ST?.config || {};
+  if (!c.auto_zoom || !ST?.server || ST.server.lat == null) return world;
+  const sessions = ST.activity?.sessions || [];
+  if (!sessions.length) return world;
+  const up = unitProj();
+  const pts = [[ST.server.lon, ST.server.lat], ...sessions.filter(s => !s.lan && s.geo).map(s => [s.geo.lon, s.geo.lat])].map(p => up(p));
+  let [x0, x1] = d3.extent(pts, p => p[0]), [y0, y1] = d3.extent(pts, p => p[1]);
+  // enforce the minimum area (Mercator stretches by 1/cos(lat), equally in both directions)
+  const latC = Math.atan(Math.sinh(-(y0 + y1) / 2));
+  const minSpan = MIN_ZOOM_KM / 6371 / Math.max(.2, Math.cos(latC));
+  const W = innerWidth, H = innerHeight;
+  const L = 110, R = W - 110, T = 130, B = H - Math.min(H * .45, ($("cards").offsetHeight || 0) + 40);
+  const aw = Math.max(100, R - L), ah = Math.max(100, B - T);
+  const sx = Math.max(x1 - x0, minSpan * aw / Math.min(aw, ah)), sy = Math.max(y1 - y0, minSpan * ah / Math.min(aw, ah));
+  let k = Math.min(aw / sx, ah / sy);
+  if (k <= world.k * 1.08) return world;
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const t = [(L + R) / 2 - k * cx, (T + B) / 2 - k * cy];
+  // don't scroll past the edges of the world view
+  t[0] = Math.min(t[0], -k * -Math.PI); t[0] = Math.max(t[0], W - k * Math.PI);
+  t[1] = Math.min(t[1], k * mercY(c.top_lat || 80));
+  return {k, t};
+}
+
+function applyView(v){
+  view = v;
+  proj = unitProj().scale(v.k).translate(v.t).precision(.3);
   geoPath = d3.geoPath(proj);
+}
+
+function setupProjection(){       // jump straight to the right view (first draw, resize, settings change)
+  if (zoomAnim){ cancelAnimationFrame(zoomAnim.raf); clearTimeout(zoomAnim.fallback); zoomAnim = null; }
+  applyView(targetView());
+}
+
+// glide to the target view if it differs noticeably from where we're heading
+function updateZoom(){
+  const to = targetView(), from = view;
+  if (!from) return;
+  const goal = zoomAnim ? zoomAnim.goal : from;
+  const W = innerWidth, H = innerHeight;
+  const ctr = v => [(W/2 - v.t[0]) / v.k, (H/2 - v.t[1]) / v.k];
+  const [gx, gy] = ctr(goal), [tx, ty] = ctr(to);
+  const moved = Math.hypot(gx - tx, gy - ty) * to.k;
+  if (Math.abs(Math.log(to.k / goal.k)) < .12 && moved < W * .06) return;
+  animateTo(to);
+}
+
+function animateTo(to){
+  if (zoomAnim){ cancelAnimationFrame(zoomAnim.raf); clearTimeout(zoomAnim.fallback); }
+  const W = innerWidth, H = innerHeight;
+  const asZoom = v => [(W/2 - v.t[0]) / v.k, (H/2 - v.t[1]) / v.k, W / v.k];
+  const interp = d3.interpolateZoom(asZoom(view), asZoom(to));
+  const dur = Math.max(1400, Math.min(3200, interp.duration * 1.4));
+  let t0 = null;
+  const anim = zoomAnim = {goal: to};
+  const finish = () => {
+    if (zoomAnim !== anim) return;
+    cancelAnimationFrame(anim.raf); clearTimeout(anim.fallback); zoomAnim = null;
+    applyView(to); drawBase(); renderMap();
+  };
+  // animation frames stop while the window is hidden: make sure the zoom still lands
+  anim.fallback = setTimeout(finish, dur + 1000);
+  const step = now => {
+    if (zoomAnim !== anim) return;
+    if (t0 === null) t0 = now;                       // time from the first frame, so progress starts at 0
+    const p = Math.max(0, Math.min(1, (now - t0) / dur)), e = d3.easeCubicInOut(p);
+    if (p < 1){
+      const [vx, vy, vw] = interp(e), k = W / vw;
+      applyView({k, t: [W/2 - k * vx, H/2 - k * vy]});
+      const s = k / baseView.k;    // base layer: scale the last drawn image instead of re-projecting it
+      $("g-base").setAttribute("transform", `translate(${view.t[0] - s * baseView.t[0]},${view.t[1] - s * baseView.t[1]}) scale(${s})`);
+      drawSun(); renderMap();
+      anim.raf = requestAnimationFrame(step);
+    } else finish();
+  };
+  anim.raf = requestAnimationFrame(step);
 }
 
 function drawBase(){
@@ -69,6 +149,8 @@ function drawBase(){
   gl.selectAll("path.borders").data([world.borders]).join("path").attr("class","borders").attr("d", geoPath);
   gl.selectAll("path.coast").data([world.land]).join("path").attr("class","coast").attr("d", geoPath);
   d3.select("#landclip-path").attr("d", geoPath(world.land));
+  $("g-base").removeAttribute("transform");
+  baseView = view;
   drawNight();
 }
 
@@ -83,7 +165,7 @@ function sunPosition(date){
   return [lon, dec/rad];
 }
 function drawNight(shade){
-  if (!proj || !world) return;
+  if (!proj || !world || zoomAnim) return;     // mid-zoom: drawBase() redraws it when the zoom ends
   // Night shading setting: 50 = default, 100 = twice as dark. Below 50 the darkening fades out and the
   // night side is lifted instead, until at 0 it is about as bright as the daylight side.
   const k = Math.max(0, Math.min(100, +(shade ?? PM.settings.night_shade ?? 50))) / 50;
@@ -103,15 +185,27 @@ function drawNight(shade){
   d3.select("#g-night").selectAll("path.night").data(night).join("path").attr("class","night")
     .attr("opacity", d => d[1]).attr("d", d => geoPath(d3.geoCircle().center(anti).radius(d[0]).precision(2)()));
   // "lighter" end: lift the whole map (sea a little, land more); the daylight side keeps its extra lift on top
+  // (oversized, so it still covers the screen while the base layer is scaled during a zoom)
   d3.select("#g-night").selectAll("rect.lift").data([1]).join("rect").attr("class","day lift")
-    .attr("width", innerWidth).attr("height", innerHeight).attr("opacity", .24 * lift);
+    .attr("x", -1e5).attr("y", -1e5).attr("width", 2e5).attr("height", 2e5).attr("opacity", .24 * lift);
   d3.select("#g-night").selectAll("path.landlift").data([world.land]).join("path").attr("class","day landlift")
     .attr("opacity", .27 * lift).attr("d", geoPath);
   d3.select("#g-night").selectAll("path.terminator").data([90]).join("path").attr("class","terminator")
     .attr("d", d => geoPath(d3.geoCircle().center(anti).radius(d).precision(2)()));
-  const sp = proj([lon, lat]);
-  d3.select("#g-night").selectAll("g.sun").data(sp ? [sp] : []).join(e => { const g = e.append("g").attr("class","sun");
-      g.append("circle").attr("r", 14).attr("class","sun-halo"); g.append("circle").attr("r", 4.5).attr("class","sun-core"); return g; })
+  drawSun();
+}
+// the sun icon marks the subsolar point (where the sun is directly overhead), centre of the lit half.
+// It lives outside the base layer so it keeps its size while the map zooms.
+function drawSun(){
+  if (!proj) return;
+  const [lon, lat] = sunPosition(Date.now()), sp = proj([lon, lat]);
+  d3.select("#g-sun").selectAll("g.sun").data(sp ? [sp] : []).join(e => { const g = e.append("g").attr("class","sun");
+      g.append("title").text("Sun: directly overhead here");
+      g.append("circle").attr("r", 28).attr("class","sun-halo");
+      g.append("g").attr("class","sun-rays").selectAll("line").data(d3.range(8)).join("line")
+        .attr("x1", a => 12.5 * Math.cos(a * Math.PI / 4)).attr("y1", a => 12.5 * Math.sin(a * Math.PI / 4))
+        .attr("x2", a => 17.5 * Math.cos(a * Math.PI / 4)).attr("y2", a => 17.5 * Math.sin(a * Math.PI / 4));
+      g.append("circle").attr("r", 8).attr("class","sun-core"); return g; })
     .attr("transform", d => `translate(${d[0]},${d[1]})`);
 }
 
@@ -129,6 +223,15 @@ function arcPath(p0, p1, i){
 }
 
 function render(){
+  if (!ST || !world) return;
+  renderMap();
+  renderCards(ST.activity?.sessions || []);
+  renderHeader();
+  applyFocus();
+}
+
+// everything drawn in screen positions from the projection (re-run on every frame of a zoom)
+function renderMap(){
   if (!ST || !world) return;
   const srv = ST.server || {};
   const sessions = ST.activity?.sessions || [];
@@ -211,9 +314,6 @@ function render(){
     .attr("fill", s => s._c).attr("stroke","#0b0f14").attr("stroke-width",1.5);
 
   renderLabels(wan, hasSrv ? ps : null);
-  renderCards(sessions);
-  renderHeader();
-  applyFocus();
 }
 
 // ---------------------------------------------------------------- labels
@@ -374,9 +474,6 @@ function renderCards(sessions){
   mq.on = overflow; mq.loopW = setW;
   strip.classList.toggle("marquee", overflow);
   tick();
-  // a tall card strip on a short screen shouldn't hide the map: re-fit bounds view if strip height changed
-  const lk = strip.offsetHeight + ":" + compact;
-  if (lk !== lastLayoutKey){ lastLayoutKey = lk; if (ST.config?.bounds){ setupProjection(); drawBase(); render(); } }
 }
 
 function tick(){
@@ -449,8 +546,13 @@ async function poll(){
     const stale = st.updated && (st.now - st.updated) > Math.max(30, 4*(st.config.poll_interval||5));
     showBanner(!PM.configured() ? "" : st.error || (stale ? "Activity data is stale" : "") ||
       (st.server?.lat == null ? "Server location not set - open Settings (⚙) to add it" : ""));
-    if (first || cfgChanged){ setupProjection(); drawBase(); }
-    render();
+    if (first || cfgChanged){
+      setupProjection(); drawBase(); render();
+      setupProjection(); drawBase(); renderMap();    // again, now the card strip's height is known
+    } else {
+      render();
+      updateZoom();
+    }
   } catch (e){
     showBanner("Error: " + (e && e.message || e));
   } finally {

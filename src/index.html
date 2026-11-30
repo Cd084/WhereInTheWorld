@@ -17,6 +17,7 @@ body.nocursor,body.nocursor *{cursor:none!important}
 #map{position:fixed;inset:0;width:100%;height:100%;display:block}
 
 /* ---- map layers */
+#g-base path{vector-effect:non-scaling-stroke}   /* the base layer is scaled as one image while the map zooms */
 .grat{fill:none;stroke:var(--grat);stroke-width:1}
 .land{fill:var(--land);stroke:none}
 .borders{fill:none;stroke:var(--border);stroke-width:.6;stroke-linejoin:round}
@@ -25,7 +26,8 @@ body.nocursor,body.nocursor *{cursor:none!important}
 .day{fill:#a9cdf0;pointer-events:none}
 .terminator{fill:none;stroke:#ffcf70;stroke-opacity:.18;stroke-width:1;stroke-dasharray:1 5;pointer-events:none}
 .sun-halo{fill:#ffcf70;opacity:.12;filter:url(#blur)}
-.sun-core{fill:#ffd98a;opacity:.55}
+.sun-core{fill:#ffd98a;opacity:.7}
+.sun-rays line{stroke:#ffd98a;stroke-width:2.4;stroke-linecap:round;opacity:.7}
 .recent-dot{fill:#9fb0c0}
 .recent-arc{fill:none;stroke:#9fb0c0;stroke-width:1;stroke-dasharray:2 6}
 
@@ -201,7 +203,7 @@ button.ghost{background:transparent!important}
       <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
     <clipPath id="landclip"><path id="landclip-path"/></clipPath>
   </defs>
-  <g id="g-grat"></g><g id="g-land"></g><g id="g-night"></g><g id="g-recent"></g>
+  <g id="g-base"><g id="g-grat"></g><g id="g-land"></g><g id="g-night"></g></g><g id="g-sun"></g><g id="g-recent"></g>
   <g id="g-arcs"></g><g id="g-nodes"></g><g id="g-server"></g>
 </svg>
 <div id="labels"></div>

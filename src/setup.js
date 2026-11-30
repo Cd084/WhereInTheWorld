@@ -19,7 +19,8 @@ const FIELDS = [
   {key: "server_lon", label: "Longitude", type: "number", step: "any", placeholder: "-0.1278"},
   {buttons: [["detect", "Detect from public IP"], ["pick", "Pick on map"]], result: "loc-result"},
 
-  {section: "Map"},
+  {section: "Map", hint: "Auto-zoom fits the map to your server and the current streams, and shows the whole world when nothing is playing. Centre longitude and northern edge set the whole-world view."},
+  {key: "auto_zoom", label: "Zoom to current streams", type: "check", wide: true},
   {key: "map_center_lon", label: "Centre longitude", type: "number", min: -180, max: 180, step: 1},
   {key: "map_top_lat", label: "Northern edge (latitude)", type: "number", min: 50, max: 85, step: 1},
   {key: "show_recent", label: "Show recent plays", type: "check"},

@@ -15,7 +15,7 @@ function save(key, val){ try { localStorage.setItem(key, JSON.stringify(val)); }
 PM.DEFAULTS = {
   tautulli_url: "", tautulli_apikey: "", insecure_tls: false, poll_interval: 5,
   server_name: "", server_label: "London, UK", server_lat: 51.5074, server_lon: -0.1278,
-  map_center_lon: 0, map_top_lat: 80,
+  map_center_lon: 0, map_top_lat: 80, auto_zoom: true,
   show_recent: true, history_hours: 24,
   time_format: "24h", hide_ip: false, night_shade: 50,
   scroll_speed: 35, ui_scale: 1, start_fullscreen: false,
@@ -292,7 +292,7 @@ PM.snapshot = async () => {
     activity: state.activity, recent: state.recent, error: state.error, updated: state.updated, now: Date.now() / 1000,
     server: demoSrv ? {lat: 51.5074, lon: -0.1278, label: "London, UK", name: s.server_name || "Plex"}
                     : {lat: s.server_lat, lon: s.server_lon, label: s.server_label || "", name: s.server_name || "Plex"},
-    config: {center_lon: +s.map_center_lon || 0, bounds: null, top_lat: +s.map_top_lat || 80, time_format: s.time_format,
+    config: {center_lon: +s.map_center_lon || 0, top_lat: +s.map_top_lat || 80, auto_zoom: !!s.auto_zoom, time_format: s.time_format,
              poll_interval: +s.poll_interval || 5, history_hours: +s.history_hours || 24, show_recent: !!s.show_recent},
   };
 };
