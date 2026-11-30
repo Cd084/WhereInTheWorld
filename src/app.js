@@ -272,7 +272,8 @@ function renderMap(){
     })
     .attr("class", s => `arc ${s.state}`).style("--spd", s => s._spd + "s")
     .call(g => {
-      g.selectAll("path").attr("d", s => s._d).attr("stroke", s => s._c);
+      // .each + the parent's datum: selectAll() would keep the stale data the paths were created with
+      g.each(function(s){ d3.select(this).selectAll("path").attr("d", s._d).attr("stroke", s._c); });
       g.select("animateMotion").each(function(s){
         const dur = (s._spd * 3.2).toFixed(2) + "s";
         if (this.getAttribute("path") !== s._d) this.setAttribute("path", s._d);
